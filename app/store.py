@@ -370,24 +370,44 @@ def commit(session: Session, work_path: Path, label: str) -> dict:
     return session.add_version(label)
 
 
+def _cleanup_remote(cutoff: float) -> None:
+    if not remote.enabled():
+        return
+    cutoff_dt = datetime.fromtimestamp(cutoff, tz=timezone.utc)
+    stale: set[str] = set()
+    for pathname, uploaded_at in remote.list_entries(remote.PREFIX):
+        if not pathname.endswith("/meta.json"):
+            continue
+        if uploaded_at.tzinfo is None:
+            uploaded_at = uploaded_at.replace(tzinfo=timezone.utc)
+        if uploaded_at >= cutoff_dt:
+            continue
+        relative = pathname[len(remote.PREFIX) :]
+        session_id = relative.split("/", 1)[0]
+        if _ID_RE.fullmatch(session_id):
+            stale.add(session_id)
+    for session_id in stale:
+        remote.delete_prefix(remote.session_prefix(session_id))
+
+
 def cleanup_expired() -> None:
     cutoff = time.time() - SESSION_TTL_HOURS * 3600
-    if not DATA_DIR.exists():
-        return
-    for entry in DATA_DIR.iterdir():
-        if not entry.is_dir():
-            continue
-        if entry.name == "incoming":
-            for stale in entry.iterdir():
-                try:
-                    if stale.stat().st_mtime < cutoff:
-                        stale.unlink(missing_ok=True)
-                except OSError:
-                    pass
-            continue
-        meta = entry / "meta.json"
-        try:
-            if meta.exists() and meta.stat().st_mtime < cutoff:
-                shutil.rmtree(entry, ignore_errors=True)
-        except OSError:
-            pass
+    if DATA_DIR.exists():
+        for entry in DATA_DIR.iterdir():
+            if not entry.is_dir():
+                continue
+            if entry.name == "incoming":
+                for stale in entry.iterdir():
+                    try:
+                        if stale.stat().st_mtime < cutoff:
+                            stale.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                continue
+            meta = entry / "meta.json"
+            try:
+                if meta.exists() and meta.stat().st_mtime < cutoff:
+                    shutil.rmtree(entry, ignore_errors=True)
+            except OSError:
+                pass
+    _cleanup_remote(cutoff)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import datetime
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -93,14 +94,18 @@ def download(pathname: str, destination: Path) -> bool:
         return False
 
 
-def list_pathnames(prefix: str) -> list[str]:
+def list_entries(prefix: str) -> list[tuple[str, datetime]]:
     if not enabled():
         return []
     try:
-        return [entry.pathname for entry in blob.query_blobs(prefix=prefix)]
+        return [(entry.pathname, entry.uploaded_at) for entry in blob.query_blobs(prefix=prefix)]
     except Exception as exc:  # pragma: no cover - network/service dependent
         logger.warning("Vercel Blob listing failed for %s: %s", prefix, exc)
         return []
+
+
+def list_pathnames(prefix: str) -> list[str]:
+    return [pathname for pathname, _uploaded_at in list_entries(prefix)]
 
 
 def delete_prefix(prefix: str) -> None:
