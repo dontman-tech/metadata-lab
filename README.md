@@ -28,6 +28,11 @@ binary.
 Import the repository in Vercel and deploy. The container listens on `$PORT`
 and serves both the API and the built SPA.
 
+Vercel caps a single request body at 4.5 MB, so uploads default to 4 MB on
+Vercel. To allow larger uploads, opt into Vercel's larger request bodies
+(`VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` plus 4 GB performance memory) and set
+`METAFORGE_MAX_UPLOAD_MB` to the desired size, up to 20.
+
 ### Durable uploads (recommended)
 
 Vercel Functions have an ephemeral `/tmp` filesystem. Without object storage,
