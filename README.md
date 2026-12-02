@@ -21,15 +21,22 @@ The app is served at `http://127.0.0.1:12000`.
 ## Vercel deployment
 
 The project includes `Dockerfile.vercel`, which installs ExifTool and builds the
-frontend into the same image. Vercel's Container runtime is required (currently
-a Pro-plan feature); the native Python runtime does not provide the ExifTool
-binary.
+frontend into the same image. Vercel's Container runtime is required because the
+native Python runtime does not provide the ExifTool binary. The Container
+runtime is available on Hobby as a beta feature.
 
 Import the repository in Vercel and deploy. The container listens on `$PORT`
 and serves both the API and the built SPA.
 
-Vercel caps a single request body at 4.5 MB, so uploads default to 4 MB on
-Vercel. To allow larger uploads, opt into Vercel's larger request bodies
+Hobby limits that apply to this app:
+
+- 4.5 MB maximum request body; uploads default to 4 MB on Vercel.
+- 1 GB of Blob storage, so mirrored sessions are kept only for the configured
+  TTL.
+- 300 seconds per function run and 2 GB / 1 vCPU per instance.
+- Non-commercial personal use only.
+
+To allow larger uploads, opt into Vercel's larger request bodies
 (`VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` plus 4 GB performance memory) and set
 `METAFORGE_MAX_UPLOAD_MB` to the desired size, up to 20.
 
