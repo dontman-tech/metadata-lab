@@ -36,9 +36,15 @@ Hobby limits that apply to this app:
 - 300 seconds per function run and 2 GB / 1 vCPU per instance.
 - Non-commercial personal use only.
 
-To allow larger uploads, opt into Vercel's larger request bodies
-(`VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` plus 4 GB performance memory) and set
-`METAFORGE_MAX_UPLOAD_MB` to the desired size, up to 20.
+On Hobby, keep uploads at 4 MB or below. Vercel's 20 MiB request-body beta
+requires 4 GB performance memory, which is a Pro feature.
+
+### Protect the deployment
+
+MetaForge has no built-in authentication, and `/api/files` lists active
+sessions. Before uploading private documents, enable **Vercel Authentication**
+under **Settings → Deployment Protection**, or put the deployment behind your
+own auth proxy.
 
 ### Durable uploads (recommended)
 
@@ -60,7 +66,7 @@ file, versions and metadata to Blob and restores them on another instance.
 | Variable | Purpose |
 | --- | --- |
 | `METAFORGE_DATA_DIR` | Local scratch directory. Defaults to `/tmp/metaforge`. |
-| `METAFORGE_MAX_UPLOAD_MB` | Upload limit in MB. Default `100`. |
+| `METAFORGE_MAX_UPLOAD_MB` | Upload limit in MB. Default `100`, or `4` on Vercel. |
 | `METAFORGE_TTL_HOURS` | Local session lifetime. Default `12`. |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob read/write token. |
 | `BLOB_ACCESS` | `private` (default) or `public`, matching the Blob store. |
