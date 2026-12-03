@@ -62,9 +62,10 @@ export function FileHeader({
           className="btn btn-primary"
           href={downloadUrl(file.id)}
           download={file.name}
+          title="Download the current edited file. The original file on your device is unchanged."
         >
           <Icon name="download" size={16} />
-          Download
+          Download edited
         </a>
         <Menu
           items={[

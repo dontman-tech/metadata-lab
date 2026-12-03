@@ -45,9 +45,9 @@ def session_prefix(session_id: str) -> str:
 
 def upload_bytes(
     pathname: str, data: bytes, content_type: str = "application/octet-stream"
-) -> None:
+) -> bool:
     if not enabled():
-        return
+        return False
     try:
         blob.put_blob(
             pathname,
@@ -57,15 +57,17 @@ def upload_bytes(
             add_random_suffix=False,
             allow_overwrite=True,
         )
+        return True
     except Exception as exc:  # pragma: no cover - network/service dependent
         logger.warning("Vercel Blob upload failed for %s: %s", pathname, exc)
+        return False
 
 
 def upload_file(
     pathname: str, path: Path, content_type: str = "application/octet-stream"
-) -> None:
+) -> bool:
     if not enabled() or not path.is_file():
-        return
+        return False
     try:
         with path.open("rb") as handle:
             blob.put_blob(
@@ -77,8 +79,10 @@ def upload_file(
                 add_random_suffix=False,
                 allow_overwrite=True,
             )
+        return True
     except Exception as exc:  # pragma: no cover - network/service dependent
         logger.warning("Vercel Blob upload failed for %s: %s", pathname, exc)
+        return False
 
 
 def download(pathname: str, destination: Path) -> bool:

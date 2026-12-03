@@ -125,6 +125,7 @@ class Session:
     versions: list[dict]
     current_size: int
     current_sha256: str
+    revision: int = 0
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @property
@@ -147,7 +148,7 @@ class Session:
             "versions": len(self.versions),
         }
 
-    def save_meta(self) -> None:
+    def _meta_payload(self) -> bytes:
         data = {
             "id": self.id,
             "name": self.name,
@@ -157,16 +158,24 @@ class Session:
             "family": self.family,
             "label": self.label,
             "createdAt": self.created_at,
+            "revision": self.revision,
             "versions": self.versions,
             "current": {"size": self.current_size, "sha256": self.current_sha256},
         }
-        payload = json.dumps(data, ensure_ascii=False, indent=2)
+        return json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+
+    def save_meta(self, sync_remote: bool = True) -> None:
+        payload = self._meta_payload()
         tmp = self.dir / "meta.json.tmp"
-        tmp.write_text(payload, encoding="utf-8")
+        tmp.write_bytes(payload)
         os.replace(tmp, self.dir / "meta.json")
-        remote.upload_bytes(
+        if sync_remote:
+            self.sync_meta()
+
+    def sync_meta(self) -> bool:
+        return remote.upload_bytes(
             remote.session_prefix(self.id) + "meta.json",
-            payload.encode("utf-8"),
+            self._meta_payload(),
             "application/json",
         )
 
@@ -185,12 +194,22 @@ class Session:
         self.versions.append(entry)
         self.current_size = size
         self.current_sha256 = digest
-        self.save_meta()
+        self.revision += 1
+        self.save_meta(sync_remote=False)
         prefix = remote.session_prefix(self.id)
-        remote.upload_file(
+        files_ok = remote.upload_file(
             prefix + f"versions/{number:04d}{self.ext}", destination, self.mime
         )
-        remote.upload_file(prefix + f"current{self.ext}", self.current_path, self.mime)
+        files_ok = (
+            remote.upload_file(
+                prefix + f"current{self.ext}", self.current_path, self.mime
+            )
+            and files_ok
+        )
+        # Meta is written last so another instance never restores a revision
+        # whose file bytes have not reached Blob yet.
+        if files_ok:
+            self.sync_meta()
         return entry
 
     def restore(self, number: int) -> None:
@@ -279,27 +298,67 @@ def create_session(upload: UploadFile, filename: str) -> Session:
             ],
             current_size=size,
             current_sha256=sha256,
+            revision=1,
         )
-        session.save_meta()
+        session.save_meta(sync_remote=False)
         prefix = remote.session_prefix(session.id)
-        remote.upload_file(prefix + f"current{ext}", current, mime)
-        remote.upload_file(prefix + f"versions/0000{ext}", version_dir / f"0000{ext}", mime)
+        files_ok = remote.upload_file(prefix + f"current{ext}", current, mime)
+        files_ok = (
+            remote.upload_file(
+                prefix + f"versions/0000{ext}", version_dir / f"0000{ext}", mime
+            )
+            and files_ok
+        )
+        if files_ok:
+            session.sync_meta()
         return session
     finally:
         if temp.exists():
             temp.unlink(missing_ok=True)
 
 
-def load_session(session_id: str) -> Session:
+def _remote_meta_revision(session_id: str) -> int | None:
+    if not remote.enabled():
+        return None
+    incoming = DATA_DIR / "incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    tmp = incoming / f"meta-{uuid.uuid4().hex}.json"
+    try:
+        if not remote.download(remote.session_prefix(session_id) + "meta.json", tmp):
+            return None
+        data = json.loads(tmp.read_text(encoding="utf-8"))
+        return int(data.get("revision", -1))
+    except (OSError, ValueError, TypeError):
+        return None
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def load_session(session_id: str, sync_remote: bool = True) -> Session:
     if not _ID_RE.fullmatch(session_id or ""):
         raise NotFoundError("File not found.")
     session_dir = DATA_DIR / session_id
     meta_path = session_dir / "meta.json"
-    if not meta_path.exists():
+    data = None
+    if meta_path.exists():
+        try:
+            data = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            data = None
+    local_revision = int(data.get("revision", -1)) if data else None
+    remote_revision = _remote_meta_revision(session_id) if sync_remote else None
+    if remote_revision is not None and (
+        local_revision is None or remote_revision > local_revision
+    ):
         _restore_remote_session(session_id)
-    if not meta_path.exists():
+        data = None
+        if meta_path.exists():
+            try:
+                data = json.loads(meta_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                data = None
+    if data is None:
         raise NotFoundError("File not found or the session expired.")
-    data = json.loads(meta_path.read_text(encoding="utf-8"))
     session = Session(
         id=data["id"],
         dir=session_dir,
@@ -313,6 +372,7 @@ def load_session(session_id: str) -> Session:
         versions=data.get("versions", []),
         current_size=data.get("current", {}).get("size", 0),
         current_sha256=data.get("current", {}).get("sha256", ""),
+        revision=data.get("revision", 0),
     )
     if not session.current_path.exists():
         _restore_remote_session(session_id)
@@ -329,7 +389,7 @@ def list_sessions() -> list[dict]:
         if not entry.is_dir() or not _ID_RE.fullmatch(entry.name):
             continue
         try:
-            sessions.append(load_session(entry.name).summary())
+            sessions.append(load_session(entry.name, sync_remote=False).summary())
         except (NotFoundError, OSError, json.JSONDecodeError):
             continue
 

@@ -18,6 +18,15 @@ uvicorn app.main:app --host 0.0.0.0 --port 12000
 
 The app is served at `http://127.0.0.1:12000`.
 
+## Saving edits
+
+MetaForge works on a server-side copy of the uploaded file. It does not modify
+the original file on your device.
+
+After editing, use **Download edited** to get the changed file.
+**Download original** always returns version 0. **Export XMP sidecar** creates a
+separate `.xmp` file; it does not embed the packet into the document.
+
 ## Vercel deployment
 
 The project includes `Dockerfile.vercel`, which installs ExifTool and builds the

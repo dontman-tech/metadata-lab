@@ -1,7 +1,10 @@
 import io
+import json
 import zipfile
 
 import pytest
+
+from app import store
 
 PAYLOAD = {
     "prompt": "A lighthouse at dusk, long exposure",
@@ -87,6 +90,24 @@ def test_jpeg_edit_embed_and_roundtrip(client, fixtures, upload_file):
     assert again["payload"]["fingerprint"] == fingerprint
     assert again["payload"]["data"]["code"] == PAYLOAD["code"]
     assert again["payload"]["data"]["custom"][0] == {"key": "seed", "value": "12345"}
+
+
+def test_revision_increments_and_download_is_not_cached(client, fixtures, upload_file):
+    data = upload_file(fixtures["jpeg"])
+    file_id = data["file"]["id"]
+    meta_path = store.DATA_DIR / file_id / "meta.json"
+
+    assert json.loads(meta_path.read_text())["revision"] == 1
+    response = client.post(
+        f"/api/files/{file_id}/tags",
+        json={"sets": [{"tag": "IFD0:Artist", "value": "Revision test"}], "delete": []},
+    )
+    assert response.status_code == 200, response.text
+    assert json.loads(meta_path.read_text())["revision"] == 2
+
+    download = client.get(f"/api/files/{file_id}/download")
+    assert download.status_code == 200
+    assert download.headers["cache-control"] == "no-store"
 
 
 def test_xmp_raw_edit_and_validation(client, fixtures, upload_file):
