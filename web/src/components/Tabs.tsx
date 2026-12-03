@@ -1,12 +1,12 @@
 import type { Tab } from "../lib/types";
 import { classNames } from "../lib/format";
 
-const TABS: { id: Tab; label: string; index: string }[] = [
-  { id: "overview", label: "Overview", index: "01" },
-  { id: "metadata", label: "Metadata", index: "02" },
-  { id: "xmp", label: "XMP Packet", index: "03" },
-  { id: "embed", label: "Embed Payload", index: "04" },
-  { id: "history", label: "History", index: "05" },
+const TABS: { id: Tab; label: string; short: string; index: string }[] = [
+  { id: "overview", label: "Overview", short: "Overview", index: "01" },
+  { id: "metadata", label: "Metadata", short: "Metadata", index: "02" },
+  { id: "xmp", label: "XMP Packet", short: "XMP", index: "03" },
+  { id: "embed", label: "Embed Payload", short: "Embed", index: "04" },
+  { id: "history", label: "History", short: "History", index: "05" },
 ];
 
 export function Tabs({
@@ -49,6 +49,7 @@ export function Tabs({
             id={`tab-${tab.id}`}
             type="button"
             role="tab"
+            aria-label={tab.label}
             aria-selected={isActive}
             aria-controls={`panel-${tab.id}`}
             tabIndex={isActive ? 0 : -1}
@@ -57,7 +58,10 @@ export function Tabs({
             onKeyDown={(event) => onKeyDown(event, index)}
           >
             <span className="tab-index mono">{tab.index}</span>
-            <span className="tab-label">{tab.label}</span>
+            <span className="tab-label">
+              <span className="tab-label-full">{tab.label}</span>
+              <span className="tab-label-short">{tab.short}</span>
+            </span>
             {counts[tab.id] !== undefined ? (
               <span className="tab-count mono">{counts[tab.id]}</span>
             ) : null}

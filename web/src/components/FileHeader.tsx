@@ -49,7 +49,7 @@ export function FileHeader({
                 {bit}
               </span>
             ))}
-            <span className="file-meta-bit">
+            <span className="file-meta-bit file-sha">
               <span className="meta-dot" />
               <span title={file.sha256}>sha {shortHash(file.sha256, 10)}</span>
             </span>

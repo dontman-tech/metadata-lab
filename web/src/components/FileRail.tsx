@@ -39,7 +39,7 @@ export function FileRail({
   };
 
   return (
-    <aside className="rail">
+    <aside className={classNames("rail", files.length === 0 && "is-empty")}>
       <input
         ref={inputRef}
         type="file"
